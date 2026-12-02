@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { OPENUI_ASSISTANT_PROMPT } from "../_shared/openuiAssistantPrompt.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -12,7 +13,9 @@ serve(async (req) => {
   }
 
   try {
-    const { messages, action } = await req.json();
+    const { messages, action, format } = await req.json();
+    // OpenUI is opt-in per request and only for normal chat; anything else stays plain text.
+    const wantsOpenUI = format === "openui" && action === "chat";
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
 
     if (!LOVABLE_API_KEY) {
@@ -58,6 +61,8 @@ serve(async (req) => {
       default:
         systemPrompt = "You are a helpful AI assistant for CyberLink.";
     }
+
+    if (wantsOpenUI) systemPrompt = `${systemPrompt}\n\n${OPENUI_ASSISTANT_PROMPT}`;
 
     const safeMessages = Array.isArray(messages)
       ? messages.slice(-20).filter((message) =>

@@ -19,10 +19,13 @@ import { DracoSubscriptionDialog } from "./DracoSubscriptionDialog";
 import { useIsCeo } from "@/hooks/useIsCeo";
 import { BotProfileModal } from "./BotProfileModal";
 import { Info } from "lucide-react";
+import { AssistantOpenUIMessage } from "./AssistantOpenUIMessage";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
+  /** Set when this reply was requested as OpenUI structured output. */
+  format?: "openui";
 }
 
 const AIBotAssistant = () => {
@@ -44,6 +47,7 @@ const AIBotAssistant = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [structuredReplies, setStructuredReplies] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
@@ -304,10 +308,13 @@ const AIBotAssistant = () => {
       // Route to appropriate AI endpoint
       let functionName = "ai-bot";
       let actionParam = action;
+      // Structured OpenUI replies only for the Zozo text chat when the user opts in.
+      const requestOpenUI = structuredReplies && aiMode !== "draco" && !isCriticalAI && action === "chat";
       let requestBody: any = {
-        messages: updatedMessages,
+        messages: updatedMessages.map(({ role, content }) => ({ role, content })),
         action: actionParam,
-        context: userMessage
+        context: userMessage,
+        ...(requestOpenUI ? { format: "openui" } : {}),
       };
       
       if (aiMode === "draco") {
@@ -379,7 +386,7 @@ const AIBotAssistant = () => {
                     i === prev.length - 1 ? { ...m, content: assistantContent } : m
                   );
                 }
-                return [...prev, { role: "assistant" as const, content: assistantContent }];
+                return [...prev, { role: "assistant" as const, content: assistantContent, ...(requestOpenUI ? { format: "openui" as const } : {}) }];
               });
             }
           } catch (e) {
@@ -887,7 +894,11 @@ const AIBotAssistant = () => {
                           : "bg-muted"
                       }`}
                     >
-                      <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                      {msg.role === "assistant" && msg.format === "openui" ? (
+                        <AssistantOpenUIMessage content={msg.content} isStreaming={isLoading && idx === messages.length - 1} />
+                      ) : (
+                        <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                      )}
                       {msg.role === "assistant" && (
                         <Button
                           variant="ghost"
@@ -940,6 +951,10 @@ const AIBotAssistant = () => {
               <Button onClick={handleSend} disabled={isLoading || !inputMessage.trim()}>
                 {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               </Button>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <Switch id="zozo-structured-replies" checked={structuredReplies} onCheckedChange={setStructuredReplies} />
+              <Label htmlFor="zozo-structured-replies" className="text-xs text-muted-foreground">Structured summaries</Label>
             </div>
           </div>
         </Card>
