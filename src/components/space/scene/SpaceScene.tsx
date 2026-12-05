@@ -15,7 +15,7 @@ import type { SpaceBgCamera, SpaceBgView } from "@/lib/spaceBackgroundSettings";
 import DescentScene from "../world/DescentScene";
 import type { QualityTier } from "../world/qualityTiers";
 import DeepSky from "./DeepSky";
-import AsteroidDebug from "./AsteroidDebug";
+import AsteroidDebug from "./AsteroidDebugOverlay";
 import AsteroidDebugHud from "./AsteroidDebugHud";
 import { isAsteroidDebug } from "./asteroidDebug";
 import { CAMERA_FAR, CAMERA_NEAR, WORLD_SCALE } from "../worldScale";
