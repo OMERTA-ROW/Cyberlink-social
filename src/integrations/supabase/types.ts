@@ -6,6 +6,13 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+type DiscoveryTable<Row, Required extends keyof Row> = {
+  Row: Row
+  Insert: Pick<Row, Required> & Partial<Omit<Row, Required>>
+  Update: Partial<Row>
+  Relationships: []
+}
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
@@ -14,6 +21,18 @@ export type Database = {
   }
   public: {
     Tables: {
+      discovery_sources: DiscoveryTable<{
+        id: string; name: string; feed_url: string; permission_reference: string;
+        approved: boolean; paused: boolean; removed_at: string | null;
+        last_run_at: string | null; last_outcome: string | null; created_at: string;
+      }, "name" | "feed_url" | "permission_reference">
+      discovery_items: DiscoveryTable<{
+        id: string; source_id: string; canonical_url: string; title: string;
+        summary: string; publisher: string; creator: string | null;
+        published_at: string | null; imported_at: string; removed_at: string | null;
+      }, "source_id" | "canonical_url" | "title" | "publisher">
+      discovery_hides: DiscoveryTable<{ user_id: string; item_id: string }, "user_id" | "item_id">
+      discovery_mutes: DiscoveryTable<{ user_id: string; source_id: string }, "user_id" | "source_id">
       ad_advertisers: {
         Row: {
           company_name: string
@@ -5215,6 +5234,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      remove_discovery_item: { Args: { item_uuid: string }; Returns: undefined }
+      share_discovery: { Args: { item_uuid: string; comment_text: string; request_uuid: string }; Returns: string }
       approve_private_follow: { Args: { requester_uuid: string }; Returns: undefined }
       can_read_profile_content: { Args: { owner_id: string }; Returns: boolean }
       can_read_social_post: { Args: { post_id: string }; Returns: boolean }

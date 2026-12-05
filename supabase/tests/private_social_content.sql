@@ -175,4 +175,5 @@ DO $$ BEGIN
   END;
 END $$;
 RESET ROLE;
+\ir discovery_pilot.sql
 ROLLBACK;

@@ -3,6 +3,12 @@
 No migration has been applied to a hosted project, and no production deployment
 is intended. Evolution remains disconnected.
 
+The complete requirement inventory, phased delivery gates and inaccessible
+Notion sources are recorded in [the product blueprint](cyberlink-blueprint.md).
+The discovery pilot migration/function and owner controls are implemented but
+live collection remains disabled; see the blueprint for server configuration,
+publisher permission, DNS/egress and staging requirements.
+
 ## What exists
 
 - Sign-in uses Supabase Auth. The home composer inserts into `posts`, and the

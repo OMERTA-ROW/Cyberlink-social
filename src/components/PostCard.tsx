@@ -160,7 +160,7 @@ const PostCard = ({
     }
   };
 
-  const goToThread = (e: React.MouseEvent) => {
+  const goToThread = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     if (isLocked) {
       onPaymentRequired?.();
@@ -175,9 +175,13 @@ const PostCard = ({
 
   return (
     <Card
-      className="bg-card/70 backdrop-blur-xl border-border/60 hover:border-primary/50 transition-all duration-300 p-6"
+      className="bg-card/70 backdrop-blur-xl border-border/60 hover:border-primary/50 transition-all duration-300 p-4 sm:p-6"
       onClick={linkToThread && !isLocked ? () => navigate(`/post/${postId}`) : undefined}
       role={linkToThread ? "link" : undefined}
+      tabIndex={linkToThread ? 0 : undefined}
+      onKeyDown={linkToThread ? (event) => {
+        if (event.key === "Enter" && event.target === event.currentTarget) goToThread(event);
+      } : undefined}
     >
       <div className="flex items-start gap-4">
         <StoryRing
@@ -330,10 +334,19 @@ const PostCard = ({
               variant="ghost"
               size="sm"
               className="gap-2 text-muted-foreground hover:text-primary"
-              onClick={(e) => {
+              aria-label="Share post"
+              onClick={async (e) => {
                 e.stopPropagation();
-                navigator.clipboard?.writeText(`${window.location.origin}/post/${postId}`);
-                toast.success("Post link copied");
+                const url = `${window.location.origin}/post/${postId}`;
+                try {
+                  if (navigator.share) await navigator.share({ title: "CyberLink post", url });
+                  else if (navigator.clipboard) {
+                    await navigator.clipboard.writeText(url);
+                    toast.success("Post link copied");
+                  } else toast.error("Sharing is unavailable in this browser");
+                } catch (error) {
+                  if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("Could not share this post");
+                }
               }}
             >
               <Share2 className="w-5 h-5" />

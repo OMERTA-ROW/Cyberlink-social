@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { resolvePostsMedia } from "@/lib/media";
+import { feedCursor, feedCursorFilter } from "@/lib/feedNavigation";
 
 export interface SocialProfile {
   id: string;
@@ -68,7 +69,7 @@ export const FEED_PAGE_SIZE = 20;
 
 export interface FeedPage {
   posts: SocialPost[];
-  /** created_at of the last row; pass back as `cursor` to fetch the next page. */
+  /** Timestamp and ID of the last row, for stable keyset pagination. */
   nextCursor: string | null;
   hasMore: boolean;
 }
@@ -77,7 +78,7 @@ const toPage = async (rows: any[], limit: number): Promise<FeedPage> => {
   const posts = await resolvePostsMedia(rows.map(mapPost));
   return {
     posts,
-    nextCursor: posts.length ? posts[posts.length - 1].created_at : null,
+    nextCursor: posts.length ? feedCursor(posts[posts.length - 1]) : null,
     hasMore: rows.length === limit,
   };
 };
@@ -92,8 +93,9 @@ export async function fetchDiscoverFeed(
     .select(POST_SELECT)
     .is("parent_post_id", null)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(limit);
-  if (cursor) query = query.lt("created_at", cursor);
+  if (cursor) query = query.or(feedCursorFilter(cursor));
   const { data, error } = await query;
   if (error) throw error;
   return await toPage(data ?? [], limit);
@@ -158,18 +160,21 @@ export async function fetchFollowingFeed(
   userId: string,
   limit = FEED_PAGE_SIZE,
   cursor?: string | null,
-  followingIds?: string[]
+  followingIds?: string[],
+  includeSelf = true
 ): Promise<FeedPage> {
   const ids = followingIds ?? (await fetchFollowingIds(userId));
-  const authors = Array.from(new Set([...ids, userId]));
+  const authors = Array.from(new Set(includeSelf ? [...ids, userId] : ids));
+  if (!authors.length) return toPage([], limit);
   let query = supabase
     .from("posts")
     .select(POST_SELECT)
     .is("parent_post_id", null)
     .in("user_id", authors)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(limit);
-  if (cursor) query = query.lt("created_at", cursor);
+  if (cursor) query = query.or(feedCursorFilter(cursor));
   const { data, error } = await query;
   if (error) throw error;
   return await toPage(data ?? [], limit);
@@ -186,6 +191,21 @@ export async function fetchPost(postId: string): Promise<SocialPost | null> {
   if (!data) return null;
   const [post] = await resolvePostsMedia([mapPost(data)]);
   return post ?? null;
+}
+
+/** Restore loaded pages by ID, rechecking RLS instead of caching private content. */
+export async function fetchFeedRows(ids: string[], allowedAuthors?: string[]): Promise<SocialPost[]> {
+  if (allowedAuthors?.length === 0) return [];
+  const rows: SocialPost[] = [];
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    let query = supabase.from("posts").select(POST_SELECT).in("id", ids.slice(offset, offset + 100));
+    if (allowedAuthors) query = query.in("user_id", allowedAuthors);
+    const { data, error } = await query;
+    if (error) throw error;
+    rows.push(...(data ?? []).map(mapPost));
+  }
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return resolvePostsMedia(ids.flatMap((id) => byId.has(id) ? [byId.get(id)!] : []));
 }
 
 /** Fetches all descendants of a root post and nests them. */
@@ -277,8 +297,9 @@ export async function fetchUserPosts(
     .eq("user_id", userId)
     .is("parent_post_id", null)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(limit);
-  if (cursor) query = query.lt("created_at", cursor);
+  if (cursor) query = query.or(feedCursorFilter(cursor));
   const { data, error } = await query;
   if (error) throw error;
   return await toPage(data ?? [], limit);
@@ -368,9 +389,10 @@ export async function fetchSectionFeed(
     .or("subject_type.is.null,subject_type.eq.live_stream")
     .eq("section", section)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(limit);
   if (options.community) query = query.eq("community_slug", options.community);
-  if (options.cursor) query = query.lt("created_at", options.cursor);
+  if (options.cursor) query = query.or(feedCursorFilter(options.cursor));
   const { data, error } = await query;
   if (error) throw error;
   return await toPage(data ?? [], limit);
