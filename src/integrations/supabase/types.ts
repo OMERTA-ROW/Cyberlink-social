@@ -2806,6 +2806,18 @@ export type Database = {
           },
         ]
       }
+      profile_viewer_grants: {
+        Row: { owner_id: string; viewer_id: string; created_at: string }
+        Insert: { owner_id: string; viewer_id: string; created_at?: string }
+        Update: { owner_id?: string; viewer_id?: string; created_at?: string }
+        Relationships: []
+      }
+      private_follow_requests: {
+        Row: { owner_id: string; requester_id: string; created_at: string }
+        Insert: { owner_id: string; requester_id: string; created_at?: string }
+        Update: { owner_id?: string; requester_id?: string; created_at?: string }
+        Relationships: []
+      }
       post_media: {
         Row: {
           created_at: string
@@ -5203,6 +5215,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approve_private_follow: { Args: { requester_uuid: string }; Returns: undefined }
+      can_read_profile_content: { Args: { owner_id: string }; Returns: boolean }
+      can_read_social_post: { Args: { post_id: string }; Returns: boolean }
+      can_read_social_media: { Args: { bucket: string; object_path: string }; Returns: boolean }
       activate_verified_oauth_connection: {
         Args: {
           _account_handle: string

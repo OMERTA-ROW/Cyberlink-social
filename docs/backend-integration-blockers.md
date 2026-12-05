@@ -1,7 +1,7 @@
 # Social backend and Evolution: draft handoff
 
-This is not a completed backend integration or a security audit. No migration
-has been applied to a hosted project, and no production deployment is intended.
+No migration has been applied to a hosted project, and no production deployment
+is intended. Evolution remains disconnected.
 
 ## What exists
 
@@ -15,15 +15,36 @@ has been applied to a hosted project, and no production deployment is intended.
   have not been comprehensively audited.
 - The standalone app and `/terminal` remain unchanged.
 
-## Release blockers
+## Private-content implementation
 
-- The private-account setting does not currently enforce its former promise:
-  the `posts` SELECT policy exposes free posts regardless of
-  `profiles.is_private`, and the `post-media` bucket is public. There is no
-  approved-follower mechanism in the migrations inspected. Private access
-  requires a reviewed approval model, consistent post/reply/interaction RLS,
-  private storage and a safe transition for existing public URLs. This change
-  warns users but does not make existing content private.
+The forward migration `20261205060000_private_social_content.sql` enforces the
+existing private-account setting on posts, replies, reactions and profile
+media. `profile_viewer_grants` grants account-wide access only through author
+approval. `private_follow_requests` and the idempotent `approve_private_follow`
+RPC support request-once/approve-once; deleting the grant revokes access.
+Ordinary follows and purchases do not approve a private viewer.
+
+Both `post-media` and `paid-media` become private without deleting objects or
+changing stored references. Legacy public URLs are resolved as storage paths.
+The `social-media` Edge function verifies user tokens, checks the same
+caller-scoped visibility helper, and issues only 60-second signed URLs.
+Anonymous users can sign public content, never private content. Direct browser
+Storage reads/signing are denied to prevent arbitrary long-lived tokens.
+Uploads store bucket/path references, not public URLs, and shared avatar,
+profile-media and post renderers renew links before expiry. Cached links are
+discarded on account changes. Revocation denies new signatures immediately;
+previously issued links remain bearer capabilities until their expiry.
+
+## Release blockers and evidence limits
+
+- Deploy the privacy migration and `social-media` function together in an
+  authorized staging environment before releasing the updated UI. Existing
+  server variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
+  `SUPABASE_SERVICE_ROLE_KEY` are required; none belongs in the browser.
+- Previously downloaded or externally cached public media cannot be recalled.
+  Verify old public URLs are denied at the storage origin and arrange cache
+  invalidation with the storage provider before treating historical uploads as
+  private. Existing external image URLs are not rehosted by this change.
 - `moderate-content` checks for the presence of an authorization header but
   does not verify the caller before using a service-role client. Its failure
   fallback also treats an unparseable moderation result as safe. Moderator
@@ -32,10 +53,12 @@ has been applied to a hosted project, and no production deployment is intended.
   failure can leave a post or uploaded files behind and retrying can duplicate
   content. A transactional/idempotent publishing design and recovery path are
   still needed.
-- The new ranked-feed migration only makes that RPC respect existing post RLS;
-  it does not repair the underlying privacy rules. The isolated SQL fixture
-  tests the privilege change using a simplified policy, not the full Supabase
-  schema or storage API.
+- `supabase/tests/private_social_content.sql` exercises the real privacy
+  migration and relevant earlier migrations with synthetic identities in
+  disposable PostgreSQL, including anonymous/stranger denial, cross-account
+  writes, approval, revocation and storage-alias bypass. The signed URL expiry
+  test uses a cryptographically signed local fixture. Neither is a live
+  Supabase Auth/Storage HTTP round-trip or a full-history migration rehearsal.
 - Run the full migration history and test anonymous, owner, other-account,
   private-media and moderator access against an authorized disposable Supabase
   environment before release. No such environment or test accounts were

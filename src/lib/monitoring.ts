@@ -13,7 +13,8 @@ export type MonitoredArea =
   | "post_payments_permission_denied"
   | "post_payments_check_failed"
   | "feed_load_failed"
-  | "stories_load_failed";
+  | "stories_load_failed"
+  | "media_load_failed";
 
 export const MONITOR_TAG = "[cyberlink-monitor]";
 

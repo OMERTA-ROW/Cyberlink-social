@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ProtectedMedia from "@/components/ProtectedMedia";
 import { Link, useNavigate } from "react-router-dom";
 import { Heart, MessageCircle, Share2, BadgeCheck, Lock, Repeat2, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -274,29 +275,8 @@ const PostCard = ({
                         media.length === 1 ? '' : 'aspect-square'
                       }`}
                     >
-                      {item.type === 'image' ? (
-                        <img
-                          src={item.url}
-                          alt={`Post media ${idx + 1}`}
-                          loading="lazy"
-                          className={
-                            media.length === 1
-                              ? 'w-full max-h-[560px] object-contain'
-                              : 'w-full h-full object-contain'
-                          }
-                        />
-                      ) : (
-                        <video
-                          src={item.url}
-                          controls
-                          onClick={(e) => e.stopPropagation()}
-                          className={
-                            media.length === 1
-                              ? 'w-full max-h-[560px] object-contain'
-                              : 'w-full h-full object-contain'
-                          }
-                        />
-                      )}
+                      <ProtectedMedia source={item.url} type={item.type} alt={`Post media ${idx + 1}`} controls
+                        className={media.length === 1 ? 'w-full max-h-[560px] object-contain' : 'w-full h-full object-contain'} />
                     </div>
                   ))}
                 </div>

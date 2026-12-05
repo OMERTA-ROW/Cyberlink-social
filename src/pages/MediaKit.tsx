@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Mail } from "lucide-react";
 import { usePageHeader } from "@/components/layout/AppShell";
+import ProtectedMedia from "@/components/ProtectedMedia";
 
 interface Stats {
   followers: number;
@@ -90,7 +91,7 @@ const MediaKit = () => {
       <div className="container mx-auto px-4 py-8 max-w-4xl space-y-6">
         <header className="flex items-center gap-4">
           {profile?.avatar_url && (
-            <img src={profile.avatar_url} alt={profile.display_name ?? "Creator"}
+            <ProtectedMedia source={profile.avatar_url} type="image" alt={profile.display_name ?? "Creator"}
               className="h-20 w-20 rounded-full object-cover" />
           )}
           <div>

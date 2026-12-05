@@ -35,12 +35,11 @@ export async function publishChartSnapshot(canvas: HTMLCanvasElement, details: C
     const path = `${user.id}/chart-${details.symbol.replace(/[^A-Z0-9_-]/gi, "-")}-${Date.now()}.png`;
     const { data: upload, error: uploadError } = await supabase.storage
       .from("post-media")
-      .upload(path, blob, { contentType: "image/png" });
+      .upload(path, blob, { contentType: "image/png", cacheControl: "60" });
     if (uploadError) throw uploadError;
-    const { data: publicData } = supabase.storage.from("post-media").getPublicUrl(upload.path);
     const { error: mediaError } = await supabase.from("post_media").insert({
       post_id: post.id,
-      media_url: publicData.publicUrl,
+      media_url: `post-media/${upload.path}`,
       media_type: "image",
       display_order: 0,
     });
