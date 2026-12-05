@@ -153,4 +153,26 @@ DO $$ BEGIN
     RAISE EXCEPTION 'social media bucket is public';
   END IF;
 END $$;
+\ir ../migrations/20261206000000_post_returning_rls.sql
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '20000000-0000-0000-0000-000000000002', true);
+INSERT INTO public.posts(id, user_id, content) VALUES
+ ('99000000-0000-0000-0000-000000000009', auth.uid(), 'composer INSERT RETURNING fixture') RETURNING id;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
+INSERT INTO public.posts(id, user_id, content) VALUES
+ ('aa000000-0000-0000-0000-00000000000a', auth.uid(), 'private composer INSERT RETURNING fixture') RETURNING id;
+SELECT set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000003', true);
+DO $$ BEGIN
+  IF NOT EXISTS(SELECT 1 FROM public.posts WHERE id = '99000000-0000-0000-0000-000000000009')
+    OR EXISTS(SELECT 1 FROM public.posts WHERE id = 'aa000000-0000-0000-0000-00000000000a') THEN
+    RAISE EXCEPTION 'INSERT RETURNING visibility regression';
+  END IF;
+  BEGIN
+    INSERT INTO public.posts(user_id, content)
+      VALUES('10000000-0000-0000-0000-000000000001', 'forged returning') RETURNING id;
+    RAISE EXCEPTION 'cross-account INSERT RETURNING accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
 ROLLBACK;
