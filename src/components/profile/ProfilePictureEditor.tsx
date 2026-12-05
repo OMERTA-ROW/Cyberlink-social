@@ -7,6 +7,7 @@ import AvatarEditor, { AvatarTransform, DEFAULT_TRANSFORM, headshotTransform, re
 import ProfileAvatar from "@/components/profile/ProfileAvatar";
 import StandingAvatar, { DEFAULT_STANDING, StandingPosition } from "@/components/profile/StandingAvatar";
 import { cutOutSubject } from "@/lib/cutout";
+import { resolveMediaUrl } from "@/lib/media";
 
 interface Props {
   userId: string;
@@ -83,23 +84,23 @@ const ProfilePictureEditor = ({ userId, name, onChange }: Props) => {
     const path = `${userId}/avatar-original-${Date.now()}.${ext}`;
     const { error: uploadError } = await supabase.storage
       .from("post-media")
-      .upload(path, file, { upsert: true, contentType: file.type, cacheControl: "31536000" });
+      .upload(path, file, { contentType: file.type, cacheControl: "60" });
     if (uploadError) {
       toast.error(uploadError.message);
       setUploading(false);
       return;
     }
-    const { data: { publicUrl } } = supabase.storage.from("post-media").getPublicUrl(path);
-    const { error } = await supabase.from("profiles").update({ avatar_original_url: publicUrl }).eq("id", userId);
+    const reference = `post-media/${path}`;
+    const { error } = await supabase.from("profiles").update({ avatar_original_url: reference }).eq("id", userId);
     setUploading(false);
     if (error) {
       toast.error(error.message);
       return;
     }
-    setOriginalUrl(publicUrl);
-    setTransform(await headshotTransform(publicUrl));
+    setOriginalUrl(reference);
+    setTransform(await headshotTransform(reference));
     setStandingUrl(null);
-    setEditorSrc(publicUrl);
+    setEditorSrc(reference);
     setEditorOpen(true);
   };
 
@@ -111,19 +112,19 @@ const ProfilePictureEditor = ({ userId, name, onChange }: Props) => {
       const path = `${userId}/avatar-${Date.now()}.png`;
       const { error: uploadError } = await supabase.storage
         .from("post-media")
-        .upload(path, blob, { upsert: true, contentType: "image/png", cacheControl: "31536000" });
+        .upload(path, blob, { contentType: "image/png", cacheControl: "60" });
       if (uploadError) throw new Error(uploadError.message);
-      const { data: { publicUrl } } = supabase.storage.from("post-media").getPublicUrl(path);
+      const reference = `post-media/${path}`;
       const { error } = await supabase
         .from("profiles")
-        .update({ avatar_url: publicUrl, avatar_original_url: editorSrc, avatar_transform: next })
+        .update({ avatar_url: reference, avatar_original_url: editorSrc, avatar_transform: next })
         .eq("id", userId);
       if (error) throw new Error(error.message);
-      setAvatarUrl(publicUrl);
+      setAvatarUrl(reference);
       setOriginalUrl(editorSrc);
       setTransform(next);
       setEditorOpen(false);
-      onChange?.(publicUrl);
+      onChange?.(reference);
       toast.success("Picture updated");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save that picture");
@@ -143,13 +144,13 @@ const ProfilePictureEditor = ({ userId, name, onChange }: Props) => {
     if (next === "standing" && !cutUrl && source) {
       setCuttingOut(true);
       try {
-        const blob = await cutOutSubject(source);
+        const blob = await cutOutSubject(await resolveMediaUrl(source));
         const path = `${userId}/avatar-standing-${Date.now()}.png`;
         const { error: uploadError } = await supabase.storage
           .from("post-media")
-          .upload(path, blob, { upsert: true, contentType: "image/png", cacheControl: "31536000" });
+          .upload(path, blob, { contentType: "image/png", cacheControl: "60" });
         if (uploadError) throw new Error(uploadError.message);
-        cutUrl = supabase.storage.from("post-media").getPublicUrl(path).data.publicUrl;
+        cutUrl = `post-media/${path}`;
         setStandingUrl(cutUrl);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Could not cut out the picture");

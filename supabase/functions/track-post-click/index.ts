@@ -26,11 +26,16 @@ serve(async (req) => {
       const { data } = await supabaseClient.auth.getUser(token);
       userId = data.user?.id;
     }
+    const caller = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      { global: userId ? { headers: { Authorization: authHeader! } } : {} }
+    );
 
     const { postId } = await req.json();
 
     // Get the post
-    const { data: post, error: postError } = await supabaseClient
+    const { data: post, error: postError } = await caller
       .from("posts")
       .select("*, profiles!posts_user_id_fkey(id)")
       .eq("id", postId)

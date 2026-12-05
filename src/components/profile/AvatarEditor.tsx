@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Loader2, RotateCcw, ZoomIn } from "lucide-react";
+import { resolveMediaUrl } from "@/lib/media";
 
 /** Framing of the original image inside the square avatar. */
 export type AvatarTransform = { zoom: number; x: number; y: number };
@@ -44,13 +45,14 @@ const VIEWPORT = 320;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /** Load an image, allowing canvas export from our own storage origin. */
-function loadImage(src: string): Promise<HTMLImageElement> {
+async function loadImage(src: string): Promise<HTMLImageElement> {
+  const url = await resolveMediaUrl(src);
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("Could not load that image"));
-    img.src = src;
+    img.src = url;
   });
 }
 

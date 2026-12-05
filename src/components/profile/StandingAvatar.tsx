@@ -5,6 +5,7 @@
  */
 import { useRef, useState } from "react";
 import { Move } from "lucide-react";
+import { useMediaUrl } from "@/hooks/useMediaUrl";
 
 export type StandingPosition = { x: number; y: number; scale: number };
 
@@ -33,6 +34,7 @@ const StandingAvatar = ({
   onChange,
   onCommit,
 }: Props) => {
+  const { url } = useMediaUrl(src);
   const [local, setLocal] = useState<StandingPosition | null>(null);
   const dragging = useRef<{ id: number; x: number; y: number } | null>(null);
   const pos = local ?? position;
@@ -92,7 +94,7 @@ const StandingAvatar = ({
       style={{ transform: `translate3d(${pos.x}px, ${pos.y}px, 0)` }}
     >
       <img
-        src={src}
+        src={url}
         alt={alt}
         draggable={false}
         height={Math.round(baseHeight * pos.scale)}

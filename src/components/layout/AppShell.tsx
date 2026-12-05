@@ -253,12 +253,36 @@ const AppShellFrame = ({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTop = scrollPositions.get(pathname) ?? 0;
-    const onScroll = () => scrollPositions.set(pathname, el.scrollTop);
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
+    const desired = scrollPositions.get(pathname) ?? 0;
+    let restoring = desired > 0;
+    const restore = () => {
+      if (!restoring) return;
+      el.scrollTop = desired;
+      if (el.scrollHeight - el.clientHeight >= desired) restoring = false;
+    };
+    el.scrollTop = desired;
+    const observer = new ResizeObserver(restore);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    const cancelRestore = () => {
+      restoring = false;
       scrollPositions.set(pathname, el.scrollTop);
+    };
+    const onScroll = () => { if (!restoring) scrollPositions.set(pathname, el.scrollTop); };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("wheel", cancelRestore, { passive: true });
+    el.addEventListener("touchstart", cancelRestore, { passive: true });
+    el.addEventListener("pointerdown", cancelRestore, { passive: true });
+    el.addEventListener("keydown", cancelRestore);
+    return () => {
+      // A shorter next route can clamp scrollTop before cleanup runs.
+      // Keep the last observed user position rather than that clamped value.
+      if (restoring) scrollPositions.set(pathname, desired);
+      observer.disconnect();
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("wheel", cancelRestore);
+      el.removeEventListener("touchstart", cancelRestore);
+      el.removeEventListener("pointerdown", cancelRestore);
+      el.removeEventListener("keydown", cancelRestore);
     };
   }, [pathname]);
 

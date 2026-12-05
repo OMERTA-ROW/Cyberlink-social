@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ProtectedMedia from "@/components/ProtectedMedia";
 import { Link, useNavigate } from "react-router-dom";
 import { Heart, MessageCircle, Share2, BadgeCheck, Lock, Repeat2, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -159,7 +160,7 @@ const PostCard = ({
     }
   };
 
-  const goToThread = (e: React.MouseEvent) => {
+  const goToThread = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     if (isLocked) {
       onPaymentRequired?.();
@@ -174,9 +175,13 @@ const PostCard = ({
 
   return (
     <Card
-      className="bg-card/70 backdrop-blur-xl border-border/60 hover:border-primary/50 transition-all duration-300 p-6"
+      className="bg-card/70 backdrop-blur-xl border-border/60 hover:border-primary/50 transition-all duration-300 p-4 sm:p-6"
       onClick={linkToThread && !isLocked ? () => navigate(`/post/${postId}`) : undefined}
       role={linkToThread ? "link" : undefined}
+      tabIndex={linkToThread ? 0 : undefined}
+      onKeyDown={linkToThread ? (event) => {
+        if (event.key === "Enter" && event.target === event.currentTarget) goToThread(event);
+      } : undefined}
     >
       <div className="flex items-start gap-4">
         <StoryRing
@@ -274,29 +279,8 @@ const PostCard = ({
                         media.length === 1 ? '' : 'aspect-square'
                       }`}
                     >
-                      {item.type === 'image' ? (
-                        <img
-                          src={item.url}
-                          alt={`Post media ${idx + 1}`}
-                          loading="lazy"
-                          className={
-                            media.length === 1
-                              ? 'w-full max-h-[560px] object-contain'
-                              : 'w-full h-full object-contain'
-                          }
-                        />
-                      ) : (
-                        <video
-                          src={item.url}
-                          controls
-                          onClick={(e) => e.stopPropagation()}
-                          className={
-                            media.length === 1
-                              ? 'w-full max-h-[560px] object-contain'
-                              : 'w-full h-full object-contain'
-                          }
-                        />
-                      )}
+                      <ProtectedMedia source={item.url} type={item.type} alt={`Post media ${idx + 1}`} controls
+                        className={media.length === 1 ? 'w-full max-h-[560px] object-contain' : 'w-full h-full object-contain'} />
                     </div>
                   ))}
                 </div>
@@ -350,10 +334,19 @@ const PostCard = ({
               variant="ghost"
               size="sm"
               className="gap-2 text-muted-foreground hover:text-primary"
-              onClick={(e) => {
+              aria-label="Share post"
+              onClick={async (e) => {
                 e.stopPropagation();
-                navigator.clipboard?.writeText(`${window.location.origin}/post/${postId}`);
-                toast.success("Post link copied");
+                const url = `${window.location.origin}/post/${postId}`;
+                try {
+                  if (navigator.share) await navigator.share({ title: "CyberLink post", url });
+                  else if (navigator.clipboard) {
+                    await navigator.clipboard.writeText(url);
+                    toast.success("Post link copied");
+                  } else toast.error("Sharing is unavailable in this browser");
+                } catch (error) {
+                  if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("Could not share this post");
+                }
               }}
             >
               <Share2 className="w-5 h-5" />

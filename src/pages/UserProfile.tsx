@@ -23,7 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { CheckCircle2, UserPlus, UserMinus } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import FollowButton from "@/components/FollowButton";
 import ProfileMedia from "@/components/profile/ProfileMedia";
 import ConnectedPlatforms from "@/components/profile/ConnectedPlatforms";
 import ProfileRadio from "@/components/profile/ProfileRadio";
@@ -78,7 +79,6 @@ const UserProfile = () => {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [isFollowing, setIsFollowing] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
   usePageHeader(
@@ -98,20 +98,6 @@ const UserProfile = () => {
   const checkUser = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     setCurrentUserId(user?.id || null);
-    if (user && userId) {
-      checkFollowingStatus(user.id);
-    }
-  };
-
-  const checkFollowingStatus = async (currentId: string) => {
-    const { data } = await supabase
-      .from('followers')
-      .select('id')
-      .eq('follower_id', currentId)
-      .eq('following_id', userId)
-      .single();
-    
-    setIsFollowing(!!data);
   };
 
   const fetchUserProfile = async () => {
@@ -191,42 +177,6 @@ const UserProfile = () => {
     }
 
     setFriends(profilesData || []);
-  };
-
-  const handleFollowToggle = async () => {
-    if (!currentUserId) {
-      toast.error('Please sign in to follow users');
-      return;
-    }
-
-    try {
-      if (isFollowing) {
-        const { error } = await supabase
-          .from('followers')
-          .delete()
-          .eq('follower_id', currentUserId)
-          .eq('following_id', userId);
-
-        if (error) throw error;
-        setIsFollowing(false);
-        toast.success('Unfollowed successfully');
-      } else {
-        const { error } = await supabase
-          .from('followers')
-          .insert({
-            follower_id: currentUserId,
-            following_id: userId
-          });
-
-        if (error) throw error;
-        setIsFollowing(true);
-        toast.success('Following successfully');
-      }
-      fetchFriends();
-    } catch (error) {
-      console.error('Error toggling follow:', error);
-      toast.error('Failed to update follow status');
-    }
   };
 
   const handlePaymentRequired = async (postId: string, price: number) => {
@@ -333,24 +283,7 @@ const UserProfile = () => {
                     )}
                     
                     {currentUserId && currentUserId !== userId && (
-                      <Button
-                        onClick={handleFollowToggle}
-                        variant={isFollowing ? "outline" : "default"}
-                        size="sm"
-                        className="gap-2"
-                      >
-                        {isFollowing ? (
-                          <>
-                            <UserMinus className="h-4 w-4" />
-                            Unfollow
-                          </>
-                        ) : (
-                          <>
-                            <UserPlus className="h-4 w-4" />
-                            Follow
-                          </>
-                        )}
-                      </Button>
+                      <FollowButton targetUserId={userId} onChange={() => { void fetchFriends(); }} />
                     )}
                   </div>
                 </div>

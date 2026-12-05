@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { signInPath } from "@/lib/authRedirect";
+import PrivateAccessControls from "@/components/profile/PrivateAccessControls";
 
 const Security = () => {
   const navigate = useNavigate();
@@ -152,7 +153,7 @@ const Security = () => {
                   <div className="space-y-1">
                     <Label>Private Account</Label>
                     <p className="text-sm text-muted-foreground">
-                      Only approved followers can see your content
+                      Only you and viewers you approve can read private posts and media.
                     </p>
                   </div>
                   <Switch
@@ -160,6 +161,8 @@ const Security = () => {
                     onCheckedChange={(checked) => updateProfile({ is_private: checked })}
                   />
                 </div>
+
+                {profile?.id && <PrivateAccessControls ownerId={profile.id} />}
 
                 <div className="pt-4 border-t">
                   <Button variant="outline" className="w-full" onClick={sendPasswordReset}>

@@ -10,6 +10,7 @@ import { CartProvider } from "@/hooks/useCart";
 import CartSheet from "@/components/shop/CartSheet";
 import { SecurityMonitor } from "@/components/SecurityMonitor";
 import Index from "./pages/Index";
+import { lazy, Suspense } from "react";
 import Studio from "./pages/Studio";
 import AuthCallback from "./pages/AuthCallback";
 import Auth from "./pages/Auth";
@@ -66,6 +67,8 @@ import type { ReactNode } from "react";
 const ShellRoute = ({ children }: { children: ReactNode }) => <AppShell>{children}</AppShell>;
 const PrivateRoute = ({ children }: { children: ReactNode }) => <RequireAuth>{children}</RequireAuth>;
 
+const DiscoveryPreview = import.meta.env.DEV ? lazy(() => import("./pages/DiscoveryPreview")) : null;
+
 const AppContent = () => {
   return (
     <>
@@ -73,6 +76,8 @@ const AppContent = () => {
       <SecurityMonitor />
       <RouteTitle />
       <Routes>
+        {DiscoveryPreview && <Route path="/__discovery-preview" element={<Suspense fallback={<p>Loading test fixtures...</p>}><DiscoveryPreview /></Suspense>} />}
+        {DiscoveryPreview && <Route path="/__discovery-preview/post/:fixtureId" element={<Suspense fallback={<p>Loading test fixtures...</p>}><DiscoveryPreview /></Suspense>} />}
         <Route path="/" element={<Index />} />
         <Route path="/privacy" element={<PendingPolicy kind="privacy" />} />
         <Route path="/terms" element={<PendingPolicy kind="terms" />} />

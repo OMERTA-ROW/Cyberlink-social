@@ -98,14 +98,11 @@ const PostComposer = ({ avatarUrl, displayName, onPublished }: Props) => {
             const path = `${user.id}/${Date.now()}-${idx}-${media.file.name}`;
             const { data, error: upErr } = await supabase.storage
               .from("post-media")
-              .upload(path, media.file);
+              .upload(path, media.file, { cacheControl: "60" });
             if (upErr) throw upErr;
-            const {
-              data: { publicUrl },
-            } = supabase.storage.from("post-media").getPublicUrl(data.path);
             return {
               post_id: post.id,
-              media_url: publicUrl,
+              media_url: `post-media/${data.path}`,
               media_type: media.type,
               display_order: idx,
             };

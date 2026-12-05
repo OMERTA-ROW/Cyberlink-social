@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { ArrowLeft, FolderPlus, Images, Loader2, Play, Upload } from "lucide-react";
+import ProtectedMedia from "@/components/ProtectedMedia";
 
 interface MediaRow {
   id: string;
@@ -125,19 +126,16 @@ const ProfileMedia = ({ userId, isOwner }: ProfileMediaProps) => {
       const isVideo = file.type.startsWith("video/");
       const ext = file.name.split(".").pop() ?? "bin";
       const path = `${userId}/media-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("post-media").upload(path, file);
+      const { error: upErr } = await supabase.storage.from("post-media").upload(path, file, { cacheControl: "60" });
       if (upErr) {
         toast.error(upErr.message);
         continue;
       }
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from("post-media").getPublicUrl(path);
       const { data, error } = await supabase
         .from("profile_media")
         .insert({
           user_id: userId,
-          media_url: publicUrl,
+          media_url: `post-media/${path}`,
           media_type: isVideo ? "video" : "image",
           album_id: uploadAlbumId,
         })
@@ -186,16 +184,16 @@ const ProfileMedia = ({ userId, isOwner }: ProfileMediaProps) => {
     >
       {item.media_type === "video" ? (
         <>
-          <video src={item.media_url} className="h-full w-full object-contain" muted preload="metadata" />
+          <ProtectedMedia source={item.media_url} type="video" alt={item.caption ?? "Profile video"} className="h-full w-full object-contain" muted />
           <span className="absolute inset-0 flex items-center justify-center bg-background/30">
             <Play className="w-6 h-6 text-primary" />
           </span>
         </>
       ) : (
-        <img
-          src={item.media_url}
+        <ProtectedMedia
+          source={item.media_url}
+          type="image"
           alt={item.caption ?? "Profile media"}
-          loading="lazy"
           className="h-full w-full object-contain transition-transform duration-200"
         />
       )}
@@ -360,7 +358,7 @@ const ProfileMedia = ({ userId, isOwner }: ProfileMediaProps) => {
                     >
                       <div className="aspect-video bg-muted/20">
                         {cover ? (
-                           <img src={cover} alt={album.title} loading="lazy" className="h-full w-full object-contain" />
+                           <ProtectedMedia source={cover} type="image" alt={album.title} className="h-full w-full object-contain" />
                         ) : (
                           <div className="h-full w-full flex items-center justify-center">
                             <Images className="w-5 h-5 text-muted-foreground" />
@@ -394,12 +392,9 @@ const ProfileMedia = ({ userId, isOwner }: ProfileMediaProps) => {
               {lightbox?.caption ?? "Media"}
             </DialogTitle>
           </DialogHeader>
-          {lightbox &&
-            (lightbox.media_type === "video" ? (
-              <video src={lightbox.media_url} controls className="w-full rounded-lg" />
-            ) : (
-              <img src={lightbox.media_url} alt={lightbox.caption ?? "Media"} className="w-full rounded-lg" />
-            ))}
+          {lightbox && <ProtectedMedia source={lightbox.media_url}
+            type={lightbox.media_type === "video" ? "video" : "image"}
+            alt={lightbox.caption ?? "Media"} controls className="w-full rounded-lg" />}
         </DialogContent>
       </Dialog>
     </Card>

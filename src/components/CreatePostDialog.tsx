@@ -62,21 +62,11 @@ const CreatePostDialog = ({ open, onOpenChange, onPost }: CreatePostDialogProps)
           const fileName = `${user.id}/${Date.now()}-${media.file.name}`;
           const { data, error } = await supabase.storage
             .from(bucket)
-            .upload(fileName, media.file);
+            .upload(fileName, media.file, { cacheControl: "60" });
 
           if (error) throw error;
 
-          // Paid media stays in a private bucket: store the path and hand out
-          // short-lived signed links only to the creator and paying viewers.
-          if (isPaid) {
-            return { url: data.path, type: media.type };
-          }
-
-          const { data: { publicUrl } } = supabase.storage
-            .from(bucket)
-            .getPublicUrl(data.path);
-
-          return { url: publicUrl, type: media.type };
+          return { url: `${bucket}/${data.path}`, type: media.type };
         });
         
         mediaUrls = await Promise.all(uploadPromises);
