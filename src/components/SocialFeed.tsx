@@ -42,6 +42,7 @@ const SocialFeed = ({ refreshKey = 0 }: SocialFeedProps) => {
   const [authReady, setAuthReady] = useState(false);
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [unlockedIds, setUnlockedIds] = useState<Set<string>>(new Set());
@@ -96,6 +97,7 @@ const SocialFeed = ({ refreshKey = 0 }: SocialFeedProps) => {
   const load = useCallback(async () => {
     if (tab === "shop" || tab === "market") return;
     setLoading(true);
+    setLoadError(false);
     cursorRef.current = null;
     offsetRef.current = 0;
     try {
@@ -118,8 +120,11 @@ const SocialFeed = ({ refreshKey = 0 }: SocialFeedProps) => {
       await applyAccess(page.posts);
       await applyReposts(page.posts);
       await applyProducts(page.posts);
-    } catch (error: any) {
+    } catch (error) {
       reportIssue("feed_load_failed", error, { surface: "social_feed", tab });
+      setPosts([]);
+      setHasMore(false);
+      setLoadError(true);
       toast.error(feedErrorMessage());
     } finally {
       setLoading(false);
@@ -133,6 +138,7 @@ const SocialFeed = ({ refreshKey = 0 }: SocialFeedProps) => {
     if (action === "prompt-sign-in") {
       setPosts([]);
       setHasMore(false);
+      setLoadError(false);
       setLoading(false);
       return;
     }
@@ -214,6 +220,14 @@ const SocialFeed = ({ refreshKey = 0 }: SocialFeedProps) => {
           <Button asChild size="sm">
             <Link to="/login">Sign in</Link>
           </Button>
+        </div>
+      );
+    }
+    if (loadError) {
+      return (
+        <div role="alert" className="text-center py-12 space-y-3 border border-dashed border-border rounded-lg">
+          <p className="text-muted-foreground">{feedErrorMessage()}</p>
+          <Button size="sm" onClick={load}>Try again</Button>
         </div>
       );
     }

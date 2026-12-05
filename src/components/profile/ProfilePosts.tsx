@@ -13,6 +13,8 @@ interface Props {
 const ProfilePosts = ({ userId, refreshKey = 0 }: Props) => {
   const [posts, setPosts] = useState<SocialPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const cursorRef = useRef<string | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -22,14 +24,20 @@ const ProfilePosts = ({ userId, refreshKey = 0 }: Props) => {
     let active = true;
     (async () => {
       setLoading(true);
+      setLoadError(false);
       try {
         const page = await fetchUserPosts(userId);
         if (!active) return;
         setPosts(page.posts);
         cursorRef.current = page.nextCursor;
         setHasMore(page.hasMore);
-      } catch (error: any) {
-        if (active) toast.error(error.message || "Could not load posts");
+      } catch {
+        if (active) {
+          setPosts([]);
+          setHasMore(false);
+          setLoadError(true);
+          toast.error("Could not load posts");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -37,7 +45,7 @@ const ProfilePosts = ({ userId, refreshKey = 0 }: Props) => {
     return () => {
       active = false;
     };
-  }, [userId, refreshKey]);
+  }, [userId, refreshKey, retryKey]);
 
   const loadMore = useCallback(async () => {
     if (busyRef.current || !hasMore) return;
@@ -51,7 +59,7 @@ const ProfilePosts = ({ userId, refreshKey = 0 }: Props) => {
       cursorRef.current = page.nextCursor;
       setHasMore(page.hasMore);
     } catch {
-      /* keep what we have */
+      toast.error("Could not load more posts");
     } finally {
       busyRef.current = false;
     }
@@ -73,6 +81,17 @@ const ProfilePosts = ({ userId, refreshKey = 0 }: Props) => {
       <div className="space-y-4">
         <PostCardSkeleton />
         <PostCardSkeleton />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div role="alert" className="text-center py-10 space-y-3 border border-dashed border-border rounded-lg">
+        <p>Could not load posts.</p>
+        <button type="button" className="text-primary underline" onClick={() => setRetryKey((key) => key + 1)}>
+          Try again
+        </button>
       </div>
     );
   }

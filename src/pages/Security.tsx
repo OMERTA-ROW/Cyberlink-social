@@ -152,7 +152,7 @@ const Security = () => {
                   <div className="space-y-1">
                     <Label>Private Account</Label>
                     <p className="text-sm text-muted-foreground">
-                      Only approved followers can see your content
+                      This setting does not currently make posts or uploaded media private. Do not rely on it to restrict access.
                     </p>
                   </div>
                   <Switch
